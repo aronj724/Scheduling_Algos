@@ -72,6 +72,10 @@ Robot *pop_road_queue(RoadQueue *queue){
     RoadQueueNode *head = queue->head;
     Robot *rob = head->value;
     queue->head = queue->head->next;
+    // make sure the previous to head is NULL and not referencing a Robot*
+    if(queue->head != NULL){
+        queue->head->prev = NULL;
+    }
     // if the quue only had one element it becomes emtpy
     if(queue->size == 1){
         queue->tail = NULL;
@@ -98,6 +102,7 @@ void decrement(RoadQueue *queue, DockQueue *dockqueue){
     while(curr != NULL){
         curr->value->remaining_time_in_current_leg--;
         curr->value->delivery_minutes++;
+        curr->value->shift_time++;
         if(curr->value->remaining_time_in_current_leg == 0){
             curr->value->current_leg++;
             curr->value->remaining_time_in_current_leg = curr->value->remaing_legs[curr->value->current_leg];

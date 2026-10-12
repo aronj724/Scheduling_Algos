@@ -27,6 +27,7 @@ typedef struct DockQueue {
 
 DockQueue *new_dock_queue();
 void push_dock_queue(DockQueue *queue, Robot *rob);
+void increment(DockQueue *queue);
 Robot *pop_dock_queue(DockQueue *queue);
 void print_dock_queue(DockQueue *queue);
 #endif

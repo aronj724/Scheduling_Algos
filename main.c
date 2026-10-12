@@ -19,7 +19,7 @@ RedID: 132267197
 #include "robot.h"
 #include "dock_queue.h"
 #include "road_queue.h"
-#define DEFAULT_CHARGE_CAP 3
+#define DEFAULT_CHARGE_CAP 2
 #define BADFLAG -1
 #define NORMAL_EXIT 0
 #define MAX_CHARS_IN_LINE 128
@@ -28,6 +28,7 @@ typedef struct SharedData {
     RoadQueue *road_queue;
     DockQueue *dock_queue;
     Robot **robot_list;
+    int round_robin;
     int charge_cap;
     int num_robots;
     int finished;
@@ -35,6 +36,7 @@ typedef struct SharedData {
 } SharedData;
 
 void *run_simulation(void *data){
+
     SharedData *shared_data = (SharedData*)data;
     DockQueue *dock_queue = shared_data->dock_queue;
     RoadQueue *road_queue =  shared_data->road_queue;
@@ -49,60 +51,89 @@ void *run_simulation(void *data){
     }
     Robot **completed_list = robot_list;
     int size_completed_list = 0;
-    // round robin should run until both queues become empty
     Robot *charging_dock = NULL;
-    while(dock_queue->size != 0 || road_queue->size != 0){
-        // print_dock_queue(dock_queue);
-        // print_road_queue(road_queue);
-        charging_dock = pop_dock_queue(dock_queue);
-        // if(charging_dock != NULL){
-        //     printRobot(charging_dock);
-        // }
-        // maximum charge cap iterations
-        for(int i = 0; i < shared_data->charge_cap; i++){
-            time_elapsed++;
-            decrement(road_queue, dock_queue);
-            if(charging_dock != NULL){
-                charging_dock->remaining_time_in_current_leg--;
-                charging_dock->charged_minutes++;
-                // if the robot on the charging dock finishes
-                if(charging_dock->remaining_time_in_current_leg == 0){
+    if(shared_data->round_robin == 1){
+        // round robin should run until both queues become empty
+        while(dock_queue->size != 0 || road_queue->size != 0){
+            charging_dock = pop_dock_queue(dock_queue);\
+            // maximum charge cap iterations
+            for(int i = 0; i < shared_data->charge_cap; i++){
+                time_elapsed++;
+                increment(dock_queue);
+                decrement(road_queue, dock_queue);
+                if(charging_dock != NULL){
+                    charging_dock->remaining_time_in_current_leg--;
+                    charging_dock->charged_minutes++;
+                    charging_dock->shift_time++;
+                    // if the robot on the charging dock finishes
+                    if(charging_dock->remaining_time_in_current_leg == 0){
+                        break;
+                    }
+                }
+                // if the dock_queue goes from empty to non empt
+                if(charging_dock == NULL && dock_queue->size > 0){
                     break;
                 }
             }
-            // if the dock_queue goes from empty to non empt
-            if(charging_dock == NULL && dock_queue->size > 0){
-                break;
-            }
-        }
-        if(charging_dock != NULL){
-            // if the charge leg was completed
-            if(charging_dock->remaining_time_in_current_leg == 0){
-                charging_dock->current_leg++;
-                // if the robot is done with all the legs
-                printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, departs on delivery\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
-                if(charging_dock->current_leg >= charging_dock->legs_count){
-                    completed_list[size_completed_list] = charging_dock;
+            if(charging_dock != NULL){
+                // if the charge leg was completed
+                if(charging_dock->remaining_time_in_current_leg == 0){
+                    charging_dock->current_leg++;
+                    // if the robot is done with all the legs
+                    if(charging_dock->current_leg >= charging_dock->legs_count){
+                        printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, shift complete\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
+                        completed_list[size_completed_list] = charging_dock;
+                        size_completed_list++;
+                    }
+                    else{
+                        printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, departs on delivery\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
+                        charging_dock->remaining_time_in_current_leg = charging_dock->remaing_legs[charging_dock->current_leg];
+                        push_road_queue(road_queue, charging_dock);
+                    }
                 }
                 else{
-                    charging_dock->remaining_time_in_current_leg = charging_dock->remaing_legs[charging_dock->current_leg];
-                    push_road_queue(road_queue, charging_dock);
+                    printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, charge cap reached\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
+                    push_dock_queue(dock_queue, charging_dock);
                 }
             }
-            else{
-                printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, charge cap reached\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
-                push_dock_queue(dock_queue, charging_dock);
-            }
         }
-        // print_dock_queue(dock_queue);
-        // print_road_queue(road_queue);
-        // if(charging_dock != NULL){
-        //     printRobot(charging_dock);
-        // }
-        
         
     }
-
+    else{
+        while(dock_queue->size != 0 || road_queue->size != 0){
+            charging_dock = pop_dock_queue(dock_queue);
+            // maximum charge cap iterations
+            while(charging_dock == NULL){
+                time_elapsed++;
+                decrement(road_queue, dock_queue);
+                charging_dock = pop_dock_queue(dock_queue);
+            }
+            for(int i = 0; i < charging_dock->remaining_time_in_current_leg; i++){
+                time_elapsed++;
+                increment(dock_queue);
+                decrement(road_queue, dock_queue);
+                charging_dock->charged_minutes++;
+                charging_dock->shift_time++;
+            }
+            charging_dock->current_leg++;
+            // if the robot is done with all the legs
+            if(charging_dock->current_leg >= charging_dock->legs_count){
+                printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, shift complete\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
+                completed_list[size_completed_list] = charging_dock;
+                size_completed_list++;
+            }
+            else{
+                printf("R%d: charged minutes = %d, delivery minutes = %d, time elapsed = %d, departs on delivery\n", charging_dock->robotID, charging_dock->charged_minutes, charging_dock->delivery_minutes, time_elapsed);
+                charging_dock->remaining_time_in_current_leg = charging_dock->remaing_legs[charging_dock->current_leg];
+                push_road_queue(road_queue, charging_dock);
+            } 
+        }
+    }  
+        
+    
+    for(int i = 0; i < size_completed_list; i++){
+        printf("R%d: shift time = %d, queue time = %d\n", completed_list[i]->robotID, completed_list[i]->shift_time, completed_list[i]->shift_time-completed_list[i]->charged_minutes-completed_list[i]->delivery_minutes);
+    }
 
     shared_data->finished = 1;
     pthread_exit(0);
@@ -117,26 +148,22 @@ int main(int argc, char **argv){
     char *strategy = "fcfs";
     char *file_str = NULL;
     int charge_cap = DEFAULT_CHARGE_CAP;
-    printf("This is it %d.\n", charge_cap);
-    while((opt = getopt(argc, argv, "s:q:")) != -1){
-        printf("This is t %d.\n", charge_cap);
+    
+    
+    
+    
+    while((opt = getopt(argc, argv, "-:s:q:")) != -1){
         switch(opt){
             case 's':
-                printf("This is it: %d", charge_cap);
                 strategy = optarg;
                 break;
             case 'q':
                 charge_cap = atoi(optarg);
-                printf("This is it: %d", charge_cap);
                 break;
-            default:
-                printf("Invalid argument");
-                exit(NORMAL_EXIT);
+            case 1:
+                file_str = optarg;
+                break;
         }
-    }
-    int idx = optind;
-    if(idx < argc){
-        file_str = argv[idx];
     }
     /*
     Error checking the parsed arguments: make sure the file can be opened and make sure q>0 
@@ -146,6 +173,7 @@ int main(int argc, char **argv){
         printf("Unable to open <<%s>>\n", file_str);
         exit(NORMAL_EXIT);
     }
+    
     if (charge_cap <= 0){
         printf("Charge cap must be a number and bigger than 0\n");
         exit(NORMAL_EXIT);
@@ -167,6 +195,7 @@ int main(int argc, char **argv){
     int robot_list_size = 0;
     while (fgets(line_buffer, sizeof(line_buffer), file) != NULL){
         line_buffer[strlen(line_buffer)] = '\0';
+        printf("%s", line_buffer);
         // create copy of buffer so we can tokenize the buffer twice
         char line_buffer_copy[strlen(line_buffer)+1];
         strncpy(line_buffer_copy, line_buffer, strlen(line_buffer));
@@ -214,6 +243,7 @@ int main(int argc, char **argv){
         robot_list_size++;
     }
     fclose(file);
+    printf("\n");
     DockQueue *dock_queue = new_dock_queue();
     RoadQueue *road_queue = new_road_queue();
 
@@ -227,51 +257,16 @@ int main(int argc, char **argv){
     shared_data->robot_list = robot_list;
     shared_data->charge_cap = charge_cap;
     shared_data->finished = 0;
+    if(strcmp(strategy, "fcfs")){
+        shared_data->round_robin = 1;
+    }
     if(pthread_create(&dispatcher_thread, &pthread_attr_default, (void *)&run_simulation, (void *)shared_data)){
 
     }
     while(shared_data->finished == 0){
 
     }
-    printf("Here\n");
-
-    // push_road_queue(road_queue, robot_list[0]);
-    // push_road_queue(road_queue, robot_list[1]);
-    // push_road_queue(road_queue, robot_list[2]);
-    // print_road_queue(road_queue);
-    // printf("-----------------------------------After Inserting-----------------------------------\n");
-    // decrement(road_queue, dock_queue);
-    // print_road_queue(road_queue);
-    // printf("-----------------------------------After Inserting-----------------------------------\n");
-    // print_dock_queue(dock_queue);
-    // printf("-----------------------------------After Inserting-----------------------------------\n");
-    // printf("-----------------------------------After Inserting-----------------------------------\n");
-    // push_dock_queue(queue, robot_list[0]);
-    // push_dock_queue(queue, robot_list[1]);
-    // push_dock_queue(queue, robot_list[2]);
-    // print_dock_queue(queue);
-    // printf("-----------------------------------After Removing-----------------------------------\n");
-    // Robot *rob = NULL;
-    // rob = pop_dock_queue(queue);
-    // print_dock_queue(queue);
-    // printf("-----------------------------------After Removing-----------------------------------\n");
-    // rob = pop_dock_queue(queue);
-    // print_dock_queue(queue);
-    // printf("-----------------------------------After Removing-----------------------------------\n");
-    // rob = pop_dock_queue(queue);
-    // print_dock_queue(queue);
-    // printf("-----------------------------------After Removing-----------------------------------\n");
-    // rob = pop_dock_queue(queue);
-    // print_dock_queue(queue);
-    // printf("-----------------------------------After Removing-----------------------------------\n");
-    // printf("------------------------------------------------------------------\n");
-    // for(int i = 0; i < robot_list_size; i++){
-    //     printRobot(robot_list[i]);
-    // }
-    // printf("------------------------------------------------------------------\n");
-
-    printf("The file is: %s\nThe strategy is: %s\nThe charge cap is: %d\n",file_str, strategy, charge_cap);
-    // printf("The total number of lines in the file is %d\n", robot_list_capacity);
+    
     // set args legs_rr_3.txt -s rr -q 3
     return NORMAL_EXIT;
 }

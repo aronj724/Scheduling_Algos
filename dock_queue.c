@@ -37,6 +37,14 @@ void push_dock_queue(DockQueue *queue, Robot *rob){
     queue->size++;
 };
 
+void increment(DockQueue *queue){
+    DockQueueNode *curr = queue->head;
+    while(curr != NULL){
+        curr->value->shift_time++;
+        curr = curr->next;
+    }
+}
+
 Robot *pop_dock_queue(DockQueue *queue){
     // cannot remove from empty queue
     if(queue->size == 0){
