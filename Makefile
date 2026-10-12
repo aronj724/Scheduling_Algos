@@ -14,7 +14,7 @@ CC=gcc
 CCFLAGS=-std=c11 -Wall -g3 -c
 
 # object files
-OBJS = main.o robot.o dock_queue.o
+OBJS = main.o robot.o dock_queue.o road_queue.o
 
 # Program name
 PROGRAM = chargebay
@@ -29,11 +29,14 @@ PROGRAM = chargebay
 $(PROGRAM) : $(OBJS)
 	$(CC) -o $(PROGRAM) $^
 
-main.o : main.c dock_queue.h robot.h
-	$(CC) $(CCFLAGS) main.c
+main.o : main.c dock_queue.h robot.h road_queue.h
+	$(CC) $(CCFLAGS) -pthread main.c
 
-dock_queue.o: dock_queue.c dock_queue.h robot.h
+dock_queue.o: dock_queue.c dock_queue.h 
 	$(CC) $(CCFLAGS) dock_queue.c
+
+road_queue.o: road_queue.c road_queue.h 
+	$(CC) $(CCFLAGS) road_queue.c
 
 robot.o: robot.c robot.h
 	$(CC) $(CCFLAGS) robot.c

@@ -1,3 +1,14 @@
+/*
+Single Programmer Affidavit
+I the undersigned promise that the submitted assignment is my own work. While I was
+free to discuss ideas with others, the work contained is my own. I recognize that
+should this not be the case; I will be subject to penalties as outlined in the course
+syllabus.
+Name: Aron Joseph
+Red ID: 132267197
+Name: Aron Joseph
+RedID: 132267197
+*/
 #include <stdlib.h>
 #include <stdio.h>
 #include "dock_queue.h"
@@ -22,14 +33,14 @@ void push_dock_queue(DockQueue *queue, Robot *rob){
     else{
         queue->tail->next = node;
     }
+    queue->tail = node;
     queue->size++;
 };
 
 Robot *pop_dock_queue(DockQueue *queue){
     // cannot remove from empty queue
     if(queue->size == 0){
-        printf("Cannot pop when there are no items in the queue");
-        return 0;
+        return NULL;
     }
     DockQueueNode *head = queue->head;
     Robot *rob = head->value;
@@ -45,8 +56,11 @@ Robot *pop_dock_queue(DockQueue *queue){
 
 void print_dock_queue(DockQueue *queue){
     DockQueueNode *curr = queue->head;
+    printf("---------------------------------------------------Start Printing Dock Queue---------------------------------------------------\n");
     while(curr != NULL){
         printRobot(curr->value);
         curr = curr->next;
     }
+    printf("---------------------------------------------------End Printing Dock Queue-----------------------------------------------------\n");
+
 };
