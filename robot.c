@@ -6,8 +6,6 @@ should this not be the case; I will be subject to penalties as outlined in the c
 syllabus.
 Name: Aron Joseph
 Red ID: 132267197
-Name: Aron Joseph
-RedID: 132267197
 */
 #include <stdio.h>
 #include "robot.h"
